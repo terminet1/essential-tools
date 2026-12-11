@@ -1,6 +1,6 @@
 # Essential Tools
 
-Auto Sort, Flask Master, the spectre library and the shrine effects in one LocalExile mod. Version 1.3.0.
+Auto Sort, Flask Master, the spectre library and the shrine effects in one LocalExile mod. Version 1.3.1.
 
 - **Author** S1CKGAMIN
 - **Mod id** `essentialtools` (server half `essentialtools.dll`, client half `essentialtools.Client.dll`)

@@ -112,8 +112,12 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         _crashLog = Path.Combine(context.ModDataDirectory, "crash.log");
         LoadPin();
 
-        // Keys: Y sorts the inventory, J sorts the stash, G and , show or hide the panel, P pins it, M the
-        // minimap, . the flask panel.
+        // Keys: Y sorts the inventory, J sorts the stash, G and , show or hide the panel, P pins it, M the minimap,
+        // . the flasks, L the spectres, K the shrines. None of them fires while the chat box has focus, so
+        // typing a command or a message never toggles a window. The sort keys do not suppress the game's own
+        // input either, because blocking them left the client's input system mid-drag, and the inventory
+        // stopped answering clicks after a sort by key (the toolbar button, which sends the same command
+        // without touching a keybind, never did).
         context.TrackDisposable(game.Input.Keybinds.Register(
             SortInvKeybindId, "Essential Tools: sort your inventory",
             KeyChord.FromKey(SortInventoryKey),
@@ -128,27 +132,27 @@ public sealed partial class EssentialToolsClientMod : IClientMod
             HudKeybindId, "Essential Tools: show or hide the panel",
             KeyChord.FromKey(HudKey),
             () => context.Scheduler.RunOnGameThread(() => _hudOpen = !_hudOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             PinKeybindId, "Essential Tools: pin or unpin the panel",
             KeyChord.FromKey(PinKey),
             () => context.Scheduler.RunOnGameThread(() => { _pinned = !_pinned; SavePin(); }),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             MapKeybindId, "Essential Tools: show or hide the minimap",
             KeyChord.FromKey(MapKey),
             () => context.Scheduler.RunOnGameThread(() => _mapOpen = !_mapOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             PanelToggleKeybindId, "Essential Tools: show or hide the panel (the overlay's Insert, on ,)",
             KeyChord.FromKey(PanelToggleKey),
             () => context.Scheduler.RunOnGameThread(() => _hudOpen = !_hudOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             FlaskKeybindId, "Flask Master: show or hide the flask panel",
             KeyChord.FromKey(FlaskKey),
             () => context.Scheduler.RunOnGameThread(() => _flaskOpen = !_flaskOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
         _button = game.Screens.RegisterSlotButton(
             ScreenSlot.InventoryToolbar, "essentialtools", "Sort",
             () => context.Scheduler.RunOnGameThread(() =>

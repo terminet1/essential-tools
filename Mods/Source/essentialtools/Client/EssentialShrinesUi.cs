@@ -53,7 +53,7 @@ public sealed partial class EssentialToolsClientMod
             "essentialtools.shrines_panel", "Essential Tools: show or hide the shrines panel",
             KeyChord.FromKey(0x4B),                     // VK_K
             () => context.Scheduler.RunOnGameThread(() => _shrineOpen = !_shrineOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
     }
 
     void ShrineSync()

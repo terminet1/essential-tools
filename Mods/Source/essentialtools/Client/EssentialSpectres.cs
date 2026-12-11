@@ -48,7 +48,7 @@ public sealed partial class EssentialToolsClientMod
             EssentialSpectreProtocol.ToggleKeybindId, "Essential Tools: show or hide the spectre panel",
             KeyChord.FromKey(0x4C),                     // VK_L
             () => context.Scheduler.RunOnGameThread(() => _spectreOpen = !_spectreOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            allowWhenTextInputFocused: false, suppressGameInput: true));
     }
 
     /// <summary>One button's request. The server answers with the state again, so nothing is drawn locally.</summary>
