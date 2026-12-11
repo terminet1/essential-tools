@@ -25,6 +25,7 @@ public sealed partial class EssentialToolsClientMod
     readonly Dictionary<string, int> _shrinesLive = new(StringComparer.Ordinal); // the server's answer
     IReadOnlyList<EssentialShrineInfo> _shrineAvailable = [];
     long _shrineAskedAt;
+    bool _shrineUnlimited;      // run every shrine until it is turned off by hand
 
     void LoadShrines(IClientContext context, IGameServices game)
     {
@@ -73,7 +74,7 @@ public sealed partial class EssentialToolsClientMod
         try
         {
             ctx.Net.Send(new EssentialShrineReq(on ? EssentialShrineProtocol.On : EssentialShrineProtocol.Off, shrine.Id,
-                on ? seconds : 0), EssentialShrineProtocol.ReqType);
+                on ? seconds : 0, on && _shrineUnlimited), EssentialShrineProtocol.ReqType);
         }
         catch (Exception e) { Crash($"shrines {shrine.Id}", e); }
     }
@@ -100,6 +101,12 @@ public sealed partial class EssentialToolsClientMod
             ui.TextDisabled("Each shrine is the game's own effect: its icon on the buff bar, and its stats on your character.");
             ui.SameLine();
             if (ui.SmallButton("Refresh")) ShrineSync();
+            if (_shrineAvailable.Count > 0) ui.SameLine();
+            if (_shrineAvailable.Count > 0)
+            {
+                // Unlimited: every shrine runs until it is turned off by hand, with no countdown.
+                ui.Checkbox("Unlimited", ref _shrineUnlimited);
+            }
             if (_shrineAvailable.Count > 0) ui.SameLine();
             if (_shrineAvailable.Count > 0 && ui.SmallButton("All off"))
                 foreach (var s in _shrineAvailable) if (_shrines.ContainsKey(s.Id)) ShrineSend(s, false);
@@ -128,10 +135,12 @@ public sealed partial class EssentialToolsClientMod
                     { bool was = on; ui.Checkbox($"##sh_{shrine.Id}", ref on); if (on != was) ShrineSend(shrine, on); }
 
                     ui.TableNextColumn();
+                    ui.BeginDisabled(_shrineUnlimited);
                     ui.SetNextItemWidth(150f * ui.Scale);
                     int seconds = _shrines.TryGetValue(shrine.Id, out int set) ? set : shrine.DefaultSeconds;
                     int before = seconds;
                     ui.SliderInt($"##ss_{shrine.Id}", ref seconds, 5, 600, "%d s");
+                    ui.EndDisabled();
                     if (seconds != before)
                     {
                         _shrines[shrine.Id] = seconds;
@@ -141,7 +150,9 @@ public sealed partial class EssentialToolsClientMod
                     }
 
                     ui.TableNextColumn();
-                    ui.TextDisabled(_shrinesLive.TryGetValue(shrine.Id, out int leftMs) && leftMs > 0 ? $"{leftMs / 1000}s left" : "off");
+                    ui.TextDisabled(_shrinesLive.TryGetValue(shrine.Id, out int leftMs)
+                        ? (leftMs > 0 ? $"{leftMs / 1000}s left" : "forever")
+                        : "off");
                 }
                 ui.EndTable();
             }

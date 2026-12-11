@@ -192,6 +192,12 @@ public sealed class EssentialToolsMod : IMod, IDisposable
     {
         List<InventoryItem> held = [.. inventories.Items(row)];
         if (held.Count == 0) return 0;
+
+        // The same item stacked first: every type with more than one stack is merged into as few full stacks as
+        // it can make, through the cursor, so the icons move the way a drag does.
+        int stacked = await StackRow(player, inventories, catalog, row).ConfigureAwait(false);
+        held = [.. inventories.Items(row)];
+
         List<InventoryItem> order = [.. held.OrderBy(i => KeyOf(i.Item, catalog, ByValue))];
 
         uint rowInv = PlayerInventories.InventoryId(row);
@@ -224,6 +230,52 @@ public sealed class EssentialToolsMod : IMod, IDisposable
     }
 
     static string RowName(byte row) => row == PlayerInventories.ExpandedInventory ? "expanded inventory" : "inventory";
+
+    /// <summary>Merges the stacks of one row's grid: each item type that appears more than once is stacked onto
+    /// its fullest stacks, one item at a time through the cursor, so the client sees the same icons the game's
+    /// own drag produces. Returns how many items were folded into other stacks.</summary>
+    async Task<int> StackRow(Player player, PlayerInventories inventories, ItemCatalog catalog, byte row)
+    {
+        var groups = inventories.Items(row)
+            .Where(i => catalog.ByHash(i.Item.TypeHash) is { MaxStack: > 1 })
+            .GroupBy(i => i.Item.TypeHash)
+            .Where(g => g.Count() > 1);
+        uint rowInv = PlayerInventories.InventoryId(row);
+        uint cursorInv = PlayerInventories.InventoryId(PlayerInventories.Cursor);
+        var target = Program.PlayerOf(player);
+        int folded = 0;
+
+        foreach (var group in groups)
+        {
+            // The fullest stack stays where it is; the smaller ones are folded into it.
+            List<InventoryItem> items = [.. group.OrderByDescending(i => i.Item.StackSize)];
+            foreach (var entry in items.Skip(1))
+            {
+                if (inventories.PickUp(row, entry.Id) is not { } taken) continue;
+                await target.Send(InstanceItems.InventoryChange(rowInv, inventories.NextRevision(row), [entry.Id], []));
+                await target.Send(InstanceItems.InventoryChange(cursorInv,
+                    inventories.NextRevision(PlayerInventories.Cursor), [], [taken]));
+
+                // The server's own stacking: onto the stacks of this type that have room, fullest first.
+                PlayerInventories.Stacking stacking = inventories.AddStacked(row, taken.Item, global::Game.ShapeOf);
+                if (!stacking.Any)
+                {
+                    // No room anywhere: it goes back where it was, so nothing is lost and nothing is held.
+                    inventories.Place(row, entry.X, entry.Y, global::Game.ShapeOf, out _);
+                    await target.Send(InstanceItems.InventoryChange(cursorInv,
+                        inventories.NextRevision(PlayerInventories.Cursor), [taken.Id], []));
+                    await target.Send(InstanceItems.InventoryChange(rowInv, inventories.NextRevision(row), [], [entry]));
+                    continue;
+                }
+                await target.Send(InstanceItems.InventoryChange(cursorInv,
+                    inventories.NextRevision(PlayerInventories.Cursor), [taken.Id], []));
+                await target.Send(InstanceItems.InventoryChange(rowInv, inventories.NextRevision(row),
+                    stacking.RemovedIds, stacking.AddedItems));
+                folded++;
+            }
+        }
+        return folded;
+    }
 
     // ---- the stash -------------------------------------------------------------------------------------
 
@@ -276,6 +328,21 @@ public sealed class EssentialToolsMod : IMod, IDisposable
         var (slot, inside) = stash.Inventory(tab);
         if (inside.Count == 0) return 0;
         List<InventoryItem> held = [.. inside];
+
+        // The same item stacked first: each type with more than one stack is folded into as few full stacks as
+        // it can make. The tab is rebuilt whole afterwards, so the merge is the stash's own stacking.
+        foreach (var group in held.Where(i => catalog.ByHash(i.Item.TypeHash) is { MaxStack: > 1 })
+                     .GroupBy(i => i.Item.TypeHash).Where(g => g.Count() > 1))
+        {
+            List<InventoryItem> stacks = [.. group.OrderByDescending(i => i.Item.StackSize)];
+            foreach (var entry in stacks.Skip(1))
+            {
+                stash.Take(tab, entry.Id);
+                stash.AddStacked(tab, entry.Item, global::Game.ShapeOf, out _);
+            }
+        }
+        held = [.. stash.Inventory(tab).Items];
+
         List<InventoryItem> order = [.. held.OrderBy(i => KeyOf(i.Item, catalog, ByValue))];
         var wanted = Pack(order, slot.Width, slot.Height, player, out int overflowed);
         if (overflowed == 0 && SameAs(wanted, held)) return 0;

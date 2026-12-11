@@ -16,12 +16,61 @@ public sealed partial class EssentialToolsClientMod
 {
     bool _hintsOn = true;
 
-    void LoadHints(IClientContext context, IGameServices game) =>
-        game.Overlay.RegisterRenderer("essentialtools.hints", DrawHints, priority: 2, drawWhenHidden: true);
+    // Every key this mod answers, declared as a passthrough hotkey. While one of the mod's own windows has
+    // focus the overlay owns the keyboard and the game stops dispatching keys to the keybind registry — which
+    // is what stopped a second window being toggled once one was open. A passthrough hotkey still reaches the
+    // game, and the game hands it back to the mod through PassthroughHotkeyPressed; the overlay mod does the
+    // same for its own F7/F8/F9 binds (OverlayClientMod.cs:651). The keybinds stay registered as well, for the
+    // frames where they do reach the registry, and the guard stops one press being answered twice.
+    static readonly ushort[] PassthroughKeys =
+    [
+        (ushort)SortInventoryKey, (ushort)SortStashKey, (ushort)HudKey, (ushort)PinKey,
+        (ushort)MapKey, (ushort)PanelToggleKey, (ushort)FlaskKey, 0x4C, 0x4B,
+    ];
 
-    /// <summary>The strip: one line naming every window and the key that opens it.</summary>
+    long _keyAnsweredAt;
+
+    /// <summary>What each key does, in one place, so both paths answer the same way.</summary>
+    void AnswerKey(ushort vk)
+    {
+        if (vk == SortInventoryKey) { Ask("/sort inventory"); return; }
+        if (vk == SortStashKey) { Ask("/sort stash"); return; }
+        if (vk == HudKey || vk == PanelToggleKey) { _hudOpen = !_hudOpen; SavePin(); return; }
+        if (vk == PinKey) { _pinned = !_pinned; SavePin(); return; }
+        if (vk == MapKey) { _mapOpen = !_mapOpen; SavePin(); return; }
+        if (vk == FlaskKey) { _flaskOpen = !_flaskOpen; return; }
+        if (vk == 0x4C) { _spectreOpen = !_spectreOpen; return; }
+        if (vk == 0x4B) { _shrineOpen = !_shrineOpen; return; }
+    }
+
+    /// <summary>A key the overlay let through to the game: the game hands it back here, so a key that never
+    /// reached the registry is still answered.</summary>
+    void OnPassthroughKey(ushort vk)
+    {
+        long now = Environment.TickCount64;
+        if (now - _keyAnsweredAt < 80) return;   // the keybind already answered this press
+        _keyAnsweredAt = now;
+        AnswerKey(vk);
+    }
+
+    void LoadHints(IClientContext context, IGameServices game)
+    {
+        // The keys the overlay must let through to the game, and the game hand back to this mod.
+        game.Overlay.PassthroughHotkeyPressed += OnPassthroughKey;
+        game.Overlay.RegisterRenderer("essentialtools.hints", DrawHints, priority: 2, drawWhenHidden: true);
+    }
+
+    /// <summary>The strip: one line naming every window and the key that opens it, and the frame's declaration
+    /// of the keys that must reach the game even while this mod's own windows hold the keyboard.</summary>
     void DrawHints(IOverlayDraw ui)
     {
+        // Declared every frame, whether or not the strip itself is drawn: the keys are the overlay's to pass
+        // through, and the strip's own checkbox is only about showing the hint line.
+        try
+        {
+            ui.SetPassthroughHotkeys(PassthroughKeys);
+        }
+        catch (Exception e) { Crash("hints strip", e); }
         if (!_hintsOn) return;
         try
         {
@@ -33,8 +82,9 @@ public sealed partial class EssentialToolsClientMod
             ui.SetNextWindowBgAlpha(0.88f);
             ui.BeginWindow("##lece_essentialtools_hints", OverlayWindowFlags.HudStrip);
             ui.TextColored(0xFFFFD24Au, "Essential Tools");
-            ui.TextDisabled($"Panel {Key(0x2C)}/{Key(HudKey)}    Flasks {Key(FlaskKey)}    Spectres {Key(0x4C)}    Minimap {Key(MapKey)}");
-            ui.TextDisabled($"Sort inventory {Key(SortInventoryKey)}    Sort stash {Key(SortStashKey)}    Pin {Key(PinKey)}");
+            // Two lines, every window and its key, in the order they sit on the panel.
+            ui.TextDisabled($"Panel {Key(0x2C)}/{Key(HudKey)}    Flasks {Key(FlaskKey)}    Spectres {Key(0x4C)}    Shrines {Key(0x4B)}    Minimap {Key(MapKey)}");
+            ui.TextDisabled($"Sort inventory {Key(SortInventoryKey)}    Sort stash {Key(SortStashKey)}    Pin {Key(PinKey)}    Pickup toasts: panel");
             ui.EndWindow();
         }
         catch (Exception e) { Crash("hints strip", e); }

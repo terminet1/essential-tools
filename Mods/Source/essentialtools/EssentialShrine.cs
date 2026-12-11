@@ -15,8 +15,9 @@ public static class EssentialShrineProtocol
 }
 
 /// <summary>Client-to-server: run the shrine <paramref name="Id"/> for <paramref name="Seconds"/> (0: off), or
-/// ask for the state and the catalogue (<see cref="EssentialShrineProtocol.Sync"/>).</summary>
-public sealed record EssentialShrineReq(string Action, string Id = "", int Seconds = 0);
+/// ask for the state and the catalogue (<see cref="EssentialShrineProtocol.Sync"/>). <paramref name="Unlimited"/>
+/// runs it until it is turned off by hand.</summary>
+public sealed record EssentialShrineReq(string Action, string Id = "", int Seconds = 0, bool Unlimited = false);
 
 /// <summary>One shrine the server may run: its Shrines row id, the name the client shows, and the duration its
 /// row carries. The catalogue is the game's own (<c>ShrineCatalog</c>), so nothing here is invented.</summary>
@@ -36,7 +37,9 @@ public static class EssentialShrineWire
         var sb = new System.Text.StringBuilder();
         sb.Append("{\"action\":\"").Append(req.Action).Append('"');
         if (req.Id.Length > 0) sb.Append(",\"id\":\"").Append(Escape(req.Id)).Append('"');
-        sb.Append(",\"seconds\":").Append(req.Seconds).Append('}');
+        sb.Append(",\"seconds\":").Append(req.Seconds);
+        if (req.Unlimited) sb.Append(",\"unlimited\":true");
+        sb.Append('}');
         return sb.ToString();
     }
 
@@ -79,7 +82,9 @@ public static class EssentialShrineWire
                 ? s.GetString() ?? "" : "";
             int Sec() => root.TryGetProperty("seconds", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Number
                 && s.TryGetInt32(out int v) ? v : 0;
-            return new EssentialShrineReq(action.GetString()!, Text("id"), Sec());
+            bool Unlimited() => root.TryGetProperty("unlimited", out var u)
+                && u.ValueKind == System.Text.Json.JsonValueKind.True;
+            return new EssentialShrineReq(action.GetString()!, Text("id"), Sec(), Unlimited());
         }
         catch (System.Text.Json.JsonException) { return null; }
     }

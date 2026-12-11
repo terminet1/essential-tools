@@ -113,24 +113,26 @@ public sealed class EssentialShrines
 
     // ---- the grant ----
 
-    /// <summary>Runs the shrine effect for this many seconds. An effect that is already running is restarted,
-    /// which is what a second shrine of the same row does in a map.</summary>
-    public string Grant(Player player, string shrineId, int seconds)
+    /// <summary>Runs the shrine effect for this many seconds, or without an end when <paramref name="unlimited"/>.
+    /// An effect that is already running is restarted, which is what a second shrine of the same row does in a map.</summary>
+    public string Grant(Player player, string shrineId, int seconds, bool unlimited = false)
     {
         if (player.Closed || player.LeavingArea) return "You cannot take a shrine effect on now.";
-        seconds = Math.Clamp(seconds, 1, EssentialShrineProtocol.MaxSeconds);
         if (ShrineCatalog.Find(shrineId) is not { } shrine) return $"No shrine effect named \"{shrineId}\"; /shrine list names them.";
+        if (!unlimited) seconds = Math.Clamp(seconds, 1, EssentialShrineProtocol.MaxSeconds);
 
         if (!_on.TryGetValue(player, out var running)) _on[player] = running = new(StringComparer.Ordinal);
-        running[shrine.Id] = (shrine, AreaTime(player) + seconds);
+        // An endless effect has no end time, so the tick never expires it and the client shows no countdown.
+        running[shrine.Id] = (shrine, unlimited ? double.PositiveInfinity : AreaTime(player) + seconds);
 
-        // The icon and its countdown, through the area's own Buffs component.
-        player.Area.Buffs.Set(player.Id, new Buff(shrine.BuffRow, player.Id, U68: Buff.Seconds(seconds)));
+        // The icon and its countdown, through the area's own Buffs component. An endless one carries no countdown.
+        player.Area.Buffs.Set(player.Id, new Buff(shrine.BuffRow, player.Id,
+            U68: unlimited ? null : Buff.Seconds(seconds)));
         Invalidated(player);
 
         string stats = shrine.Stats.Count == 0 ? "no stats" : string.Join(", ", shrine.Stats.Select(s => $"0x{s.Key:x}={s.Value}"));
-        _mod.Log($"{player.Connection.Remote} shrine {shrine.Id} for {seconds}s ({stats})");
-        return $"{shrine.Name} runs for {seconds} seconds.";
+        _mod.Log($"{player.Connection.Remote} shrine {shrine.Id} for {(unlimited ? "ever" : seconds + "s")} ({stats})");
+        return unlimited ? $"{shrine.Name} runs until you turn it off." : $"{shrine.Name} runs for {seconds} seconds.";
     }
 
     // ---- what is running ----
@@ -184,7 +186,7 @@ public sealed class EssentialShrines
         {
             case EssentialShrineProtocol.On:
                 if (ShrineCatalog.Find(req.Id) is { } shrine)
-                    Grant(player, shrine.Id, req.Seconds is > 0 ? req.Seconds : shrine.Duration);
+                    Grant(player, shrine.Id, req.Seconds is > 0 ? req.Seconds : shrine.Duration, req.Unlimited);
                 break;
             case EssentialShrineProtocol.Off:
                 if (_on.TryGetValue(player, out var running) && running.Remove(req.Id))
@@ -204,7 +206,7 @@ public sealed class EssentialShrines
         {
             double now = AreaTime(player);
             running.AddRange(on.Select(k => new EssentialShrineRun(k.Key, k.Value.Definition.Name,
-                (long)((k.Value.Until - now) * 1000))));
+                double.IsPositiveInfinity(k.Value.Until) ? 0 : (long)((k.Value.Until - now) * 1000))));
         }
         await _bridge.SendAsync(player, EssentialShrineProtocol.StateType,
             w => w.WriteRawValue(EssentialShrineWire.Json(new EssentialShrineState(available, running))),

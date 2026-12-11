@@ -1,6 +1,6 @@
 # Essential Tools
 
-Auto Sort, Flask Master, the spectre library and the shrine effects in one LocalExile mod. Version 1.3.1.
+Auto Sort, Flask Master, the spectre library and the shrine effects in one LocalExile mod. Version 1.4.0.
 
 - **Author** S1CKGAMIN
 - **Mod id** `essentialtools` (server half `essentialtools.dll`, client half `essentialtools.Client.dll`)
@@ -17,7 +17,7 @@ Auto Sort, Flask Master, the spectre library and the shrine effects in one Local
 
 | Feature | |
 |---|---|
-| Auto Sort, pickup, toasts, flasks, minimap, spectres, shrines | working |
+| Auto Sort (with automatic stacking), pickup, toasts, flasks, minimap, spectres, shrines | working |
 
 Every feature is usable. The shrine effects are new in 1.3.0, in place of the aura toggles 1.2.0 carried:
 
@@ -81,6 +81,7 @@ which key opens what, and stays on screen while every window is closed (a checkb
 | `.` | show or hide Flask Master |
 | `L` | show or hide the spectre library |
 | `K` | show or hide the shrines panel |
+| a passthrough hotkey | every key above still answers while one of the mod's own windows holds the keyboard |
 
 `G`, `P` and `M` collide with stock Path of Exile binds (Atlas, PassiveTree, Microtransactions); the sort keys
 `Y` and `J` do not suppress the game's own input, because blocking them left the client's input system
@@ -225,7 +226,7 @@ button (or `K`) opens it.
 
 - 68 shrine effects, read from the server's own `ShrineCatalog` - Acceleration, Brutal, Criticals,
   Defence, GodMode, Multi, Resonating, the apparitions and the rest
-- one row per shrine: its name, an on/off checkbox, and a **5-600 second** slider for how long it runs,
+- one row per shrine: its name, an on/off checkbox, a **5-600 second** slider, and an **Unlimited** box for effects that run until they are turned off by hand,
   with the remaining time shown live
 - a filter and **All off**, and 68 rows fit because the panel scrolls
 - what runs is remembered, so the boxes show it before the server answers
