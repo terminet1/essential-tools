@@ -180,12 +180,12 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         game.Overlay.RegisterRenderer("essentialtools.hud", Draw, priority: 10, drawWhenHidden: true);
         game.Overlay.RegisterRenderer("essentialtools.flask", DrawFlask, priority: 8, drawWhenHidden: true);
         game.Overlay.RegisterRenderer("essentialtools.map", DrawMap, priority: 5, drawWhenHidden: true);
-        game.Overlay.RegisterRenderer("essentialtools.spectres", DrawSpectres, priority: 4, drawWhenHidden: true);
-        game.Overlay.RegisterRenderer("essentialtools.auras", DrawAuras, priority: 3, drawWhenHidden: true);
+        game.Overlay.RegisterRenderer("essentialtools.shrines", DrawShrines, priority: 4, drawWhenHidden: true);
+        game.Overlay.RegisterRenderer("essentialtools.spectres", DrawSpectres, priority: 3, drawWhenHidden: true);
         LoadHints(context, game);
         LoadFlask();
         LoadSpectres(context, game);
-        LoadAuras(context);
+        LoadShrines(context, game);
         LoadToasts(context, game);
         context.Logger.Info("Essential Tools client half loaded (Y inventory, J stash, G/, panel, P pin, M minimap, . flasks).");
     }
@@ -277,7 +277,7 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         ui.TextDisabled("asks twice - it cannot be undone");
         if (ui.Button(_pinned ? "Unpin window" : "Pin window", 180, 0)) { _pinned = !_pinned; SavePin(); }
 
-        // The three feature buttons, together: flasks, spectres, auras.
+        // The three feature buttons, together: flasks, spectres, shrines.
         ui.Separator();
         if (ui.Button("Flask Master", 180, 0)) _flaskOpen = !_flaskOpen;
         ui.SameLine();
@@ -285,16 +285,9 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         if (ui.Button("Spectres", 180, 0)) _spectreOpen = !_spectreOpen;
         ui.SameLine();
         ui.TextDisabled("the spectre library: lay, raise, unsummon (L)");
-        if (AuraPanelEnabled)
-        {
-            if (ui.Button("Auras", 180, 0)) _auraOpen = !_auraOpen;
-            ui.SameLine();
-            ui.TextDisabled("aura toggles at a gem level, no reservation (O)");
-        }
-        else
-        {
-            ui.TextDisabled("Auras: off until the effect is fixed");
-        }
+        if (ui.Button("Shrines", 180, 0)) _shrineOpen = !_shrineOpen;
+        ui.SameLine();
+        ui.TextDisabled("the shrine effects: run one on yourself for a while (K)");
 
         // The other two windows, and the tracker's switch.
         ui.Separator();

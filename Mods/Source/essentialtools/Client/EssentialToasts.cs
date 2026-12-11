@@ -44,8 +44,8 @@ public sealed partial class EssentialToolsClientMod
             {
                 _hello = m;
                 AddToast($"Essential Tools connected to the bridge (server {m.ServerVersion})", 0xFF40FF40u);
-                AuraSync();
                 _spectreStateAt = 0;
+                ShrineSync();
             }), EssentialToolsProtocol.HelloAckType));
         game.Lifecycle.Disconnected += _ => OnGameThread(() =>
             AddToast("Essential Tools lost the server bridge.", 0xFFFF8040u));

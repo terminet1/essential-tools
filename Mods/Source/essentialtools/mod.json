@@ -3,7 +3,7 @@
     "name":  "Essential Tools",
     "description":  "Auto Sort and Flask Master in one mod: sort the inventory and stash from a key or a button, an ImGui panel for the auto-pickup radius, a bridge-backed minimap you can resize and travel from, a currency tracker, and automatic flasks with an FPS/CPU readout.",
     "author":  "S1CKGAMIN",
-    "version":  "1.1.0",
+    "version":  "1.3.0",
     "compatibleClientVersions":  [
                                      "0.7.3-beta"
                                  ],

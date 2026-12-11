@@ -52,7 +52,7 @@ public sealed class EssentialToolsMod : IMod, IDisposable
 
     readonly EssentialToolsBridge _bridge = new();
     EssentialSpectreMod? _spectres;
-    EssentialAuras? _auras;
+    EssentialShrines? _shrines;
 
     bool ByValue => _choices.By is "value";
 
@@ -82,11 +82,11 @@ public sealed class EssentialToolsMod : IMod, IDisposable
             return Task.CompletedTask;
         }));
 
-        // The two other halves of this mod: the spectre library and the aura toggles.
+        // The two other halves of this mod: the spectre library and the shrine effects.
         _spectres = new EssentialSpectreMod(mod, _bridge);
         _spectres.Load();
-        _auras = new EssentialAuras(mod, _bridge);
-        _auras.Load();
+        _shrines = new EssentialShrines(mod, _bridge);
+        _shrines.Load();
 
         // The LECE bridge: the client half asks for the area's walkability and asks to be moved, over the same
         // 0xA0 NMOD envelope the overlay mod uses. Its hello says this mod's version.
@@ -109,9 +109,9 @@ public sealed class EssentialToolsMod : IMod, IDisposable
             case EssentialSpectreProtocol.ReqType:
                 return _spectres is { } spectres && await spectres.OnBridgeMessage(player, type, json).ConfigureAwait(false);
 
-            // The aura panel's boxes: run an aura at a level, or turn one off. The server answers with state.
-            case EssentialAuraProtocol.ReqType:
-                return _auras is { } auras && await auras.OnBridgeMessage(player, type, json).ConfigureAwait(false);
+            // The shrine panel's boxes: run a shrine effect, or turn one off. The server answers with state.
+            case EssentialShrineProtocol.ReqType:
+                return _shrines is { } shrines && await shrines.OnBridgeMessage(player, type, json).ConfigureAwait(false);
 
             case EssentialToolsProtocol.TravelActionType:
                 {
@@ -141,7 +141,7 @@ public sealed class EssentialToolsMod : IMod, IDisposable
     {
         // Corpses laid and not raised are used up, as when their player leaves.
         _spectres?.Release();
-        _auras?.Release();
+        _shrines?.Release();
     }
 
     async Task Run(Player player, string[] args)

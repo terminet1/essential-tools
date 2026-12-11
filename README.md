@@ -1,10 +1,11 @@
 # Essential Tools
 
-Auto Sort, Flask Master, the spectre library and the auras in one LocalExile mod. Version 1.2.0.
+Auto Sort, Flask Master, the spectre library and the shrine effects in one LocalExile mod. Version 1.3.0.
 
 - **Author** S1CKGAMIN
 - **Mod id** `essentialtools` (server half `essentialtools.dll`, client half `essentialtools.Client.dll`)
 - **Client build** 3.29.3d and 3.29.3c; **SDK** LECE 1.6.11+; **runtime** .NET 10
+- the shrine half needs the game's own shrine data, so it is listed with the module it depends on
 
 | | |
 |---|---|
@@ -16,11 +17,9 @@ Auto Sort, Flask Master, the spectre library and the auras in one LocalExile mod
 
 | Feature | |
 |---|---|
-| Auto Sort, pickup, toasts, flasks, minimap, spectres | working |
-| **Auras** | **partially working — see section 9.** The icon shows and nothing crashes, but the character's stats may not change yet |
+| Auto Sort, pickup, toasts, flasks, minimap, spectres, shrines | working |
 
-Everything else is usable; the auras are the one part still being finished, and they are marked as such wherever they
-appear in this document.
+Every feature is usable. The shrine effects are new in 1.3.0, in place of the aura toggles 1.2.0 carried:
 
 ### Credits
 
@@ -81,7 +80,7 @@ which key opens what, and stays on screen while every window is closed (a checkb
 | `M` | show or hide the minimap |
 | `.` | show or hide Flask Master |
 | `L` | show or hide the spectre library |
-| `O` | show or hide the auras panel |
+| `K` | show or hide the shrines panel |
 
 `G`, `P` and `M` collide with stock Path of Exile binds (Atlas, PassiveTree, Microtransactions); the sort keys
 `Y` and `J` do not suppress the game's own input, because blocking them left the client's input system
@@ -219,37 +218,35 @@ The chat commands say the same thing: `/spectres`, `/spectres <number or name>`,
 
 ---
 
-## 9. Auras
+## 9. Shrines
 
-> **Not fully working.** The aura's buff icon appears on the character and nothing crashes, but the effect on
-> the character's stats does not apply yet — armour, life, resistances and damage do not move. The mechanism is
-> right (see below) and the remaining step is documented at the end of this section; everything else in the mod
-> is unaffected by it.
+Every shrine the game's own data carries, runnable on yourself for a while. The sort panel's **Shrines**
+button (or `K`) opens it.
 
-Each aura the server models, at the gem level you pick. The sort panel's **Auras** button (or `O`) opens it.
+- 68 shrine effects, read from the server's own `ShrineCatalog` - Acceleration, Brutal, Criticals,
+  Defence, GodMode, Multi, Resonating, the apparitions and the rest
+- one row per shrine: its name, an on/off checkbox, and a **5-600 second** slider for how long it runs,
+  with the remaining time shown live
+- a filter and **All off**, and 68 rows fit because the panel scrolls
+- what runs is remembered, so the boxes show it before the server answers
 
-- 26 auras: Determination, Grace, Discipline, Precision, Haste, Anger, Hatred, Wrath, Zealotry, Malevolence,
-  Envy, Clarity, Vitality, the four Purities, Pride, Arctic Armour, Tempest Shield, the Aspects, Temporal Rift
-- one row per aura: its checkbox (**checked = on at the level shown**) and a **1–25 level slider** that
-  re-applies while it runs; **All off** turns everything off
-- what makes it the gem's effect rather than an approximation: the aura's own stats are read at that level the
-  way the gateway resolves a gem of that level (`SkillCatalog.EffectStats`), the mana, life and rage cost keys
-  are zeroed, and the record goes where the gateway's own aura maths reads it — so the character's increased
-  aura effect gear and passives scale it, exactly as they scale a gem
-- the **buff icon** rides the area's own Buffs component with the aura's BuffDefinitions row and its action
-  hash, which is the same pair the gateway sends for an aura of the character's own
-- nothing is ever reserved
+The effect is the game's own, in two halves:
 
-`/aura <name> [level 1-25|off]` and `/aura list` say the same in chat. The auras run again after a relogin.
+- the **icon** and its countdown ride the area's own Buffs component, the same record the game sends when
+  a map shrine is claimed;
+- the **stats** ride `GameEvents.PlayerStatSources`, the documented hook whose changes reach the
+  character's pools - which is the part that made the 1.2.0 aura toggles show an icon without moving
+  armour, life or resistances.
 
-**Known limitation.** The gateway's aura reconcile drops an aura whose skill id is not one of the character's
-own gems; the mod puts it straight back each second, and the buff icon shows, but the character's *stats* are
-not yet rebuilt with it in place — so the panel's armour, life and resistance rows may not move. The next step
-is to deliver the same scaled values through the documented `GameEvents.Stats` / `PlayerStatSources` hooks.
+The references for an item granting a shrine effect are the ones the catalog names itself: **The Gull**
+creates a lesser shrine, and **Blunderbore** and **Screams of the Desiccated** (a unique belt) carry
+shrine effects of their own - this is the same thing without needing the item.
 
----
+An effect ends when its seconds are up (or the character leaves the area), or by hand with
+`/shrine off <id>` and `/shrine off all`. A shrine that is already running is restarted rather than
+duplicated, the way a second shrine of the same row behaves in a map.
 
-
+`/shrine <id> [seconds]` and `/shrine list` say the same in chat.
 ## 10. Where the state lives
 
 | File | |
@@ -257,7 +254,7 @@ is to deliver the same scaled values through the documented `GameEvents.Stats` /
 | `Client/Mods/keybinds.json` | every bind, and the user's overrides of them |
 | `<mod data dir>/window.json` | the panel's pin, the pickup toggles and radii, the minimap's state, the toast seconds, the keys-strip switch |
 | `<mod data dir>/flasks.json` | Flask Master's slots, thresholds, intervals and key |
-| `<mod data dir>/auras.json` | which auras the panel last asked for, and at what level |
+| `<mod data dir>/shrines.json` | the shrines the panel last turned on, and for how long |
 | `<mod data dir>/crash.log` | every client-side failure, with a stack trace |
 
 ## 11. Troubleshooting
@@ -277,9 +274,9 @@ The mod follows LocalExile's modding rules: official hooks only, no reflection, 
 a strict `Server/`↔`Client/` boundary, and the wire contracts as `.cs` files in the mod's own root compiled into
 both halves with no cross-assembly reference.
 
-- **Server** (`GameServer.Modding` + the Game module): the sorts, the pickup, the spectres, the auras, and the
-  bridge. It rides the LECE `HostRuleset` (`0xA0`) `NMOD` envelope over S→C `0x02C9` / C→S `0x02CA` — the same
-  framing the overlay mod uses, so a client that speaks one speaks both — gated on the client's handshake.
+- **Server** (`GameServer.Modding` + the Game module): the sorts, the pickup, the spectres, the shrine
+  effects, and the bridge. It rides the LECE `HostRuleset` (`0xA0`) `NMOD` envelope over S→C `0x02C9` / C→S `0x02CA` - the same
+  framing the overlay mod uses, so a client that speaks one speaks both - gated on the client's handshake.
 - **Client** (LECE, Dear ImGui on the game's own canvas): the panels, the toasts, the keys strip, the pickups
   counted straight off the character's own inventories. Renderers are registered with `drawWhenHidden`, and a
   window that is hidden emits nothing, so closing one leaves nothing on screen.
