@@ -231,15 +231,16 @@ public sealed class EssentialAuras
         if (!_on.TryGetValue(player, out var running) || running.Count == 0) return sources;
 
         var skills = Game.SkillsFor(player);
-        // The character's own increased aura effect, plus each aura's own named effect stat.
-        var named = Game.CharacterStatSources(player).Stats ?? new Dictionary<uint, int>();
+        // The named effect term is read out of the sources the hook was handed: they ARE the character's raw
+        // sources. Calling CharacterStatSources here instead would build the sources again, run this same hook
+        // again and recurse until the stack overflows - which is exactly what it did.
         int generic = player.Pools.AuraEffectPct;
 
         foreach (var (effectId, state) in running)
         {
             int level = state.Level;
             if (!AuraRow(player, effectId, out int effect, out string id)) continue;
-            int effectPct = generic + AuraCatalog.PerAuraEffectPctFor(id, named);
+            int effectPct = generic + AuraCatalog.PerAuraEffectPctFor(id, sources);
             // The gateway's own aura maths: the aura's stats at the level, scaled by the aura effect.
             foreach (var (key, value) in AuraCatalog.RawStats(
                 [AuraFor(effectId, effect, level, skills)], effectPct, skills, Stats))

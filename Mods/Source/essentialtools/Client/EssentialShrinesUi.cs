@@ -59,13 +59,12 @@ public sealed partial class EssentialToolsClientMod
             allowWhenTextInputFocused: false, suppressGameInput: true));
     }
 
-    void ShrineSync()
+    void ShrineSync() => BridgeSend("shrine sync", () =>
     {
         if (_context is not { } ctx) return;
         _shrineAskedAt = Environment.TickCount64;
-        try { ctx.Net.Send(new EssentialShrineReq(EssentialShrineProtocol.Sync), EssentialShrineProtocol.ReqType); }
-        catch (Exception e) { Crash("shrine sync", e); }
-    }
+        ctx.Net.Send(new EssentialShrineReq(EssentialShrineProtocol.Sync), EssentialShrineProtocol.ReqType);
+    });
 
     void ShrineSend(EssentialShrineInfo shrine, bool on)
     {
@@ -116,7 +115,9 @@ public sealed partial class EssentialToolsClientMod
 
             ui.SetNextItemWidth(150f * ui.Scale);
             ui.InputText("##shrine_search", ref _shrineSearch, hint: "filter", maxLength: 48);
-            if (_shrineAvailable.Count == 0) ui.TextDisabled("Waiting for the server's shrine list.");
+            if (_shrineAvailable.Count == 0)
+                ui.TextDisabled(BridgeReady() ? "Waiting for the server's shrine list."
+                    : "Waiting for an instance - the bridge answers inside one.");
 
             // Ten shrines to a page: 68 of them in one window is a window you have to hunt through. A new
             // filter starts again at the first page.

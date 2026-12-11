@@ -1,3 +1,17 @@
+## 1.5.1 - the Gateway no longer crashes when an aura runs
+
+A hotfix for the one bug in 1.5.0 that could take the whole server down.
+
+* **Fixed - the stack overflow.** `EssentialAuras.AddSources` called
+  `Game.CharacterStatSources(player)` to read each aura's own named effect stat. That call builds the
+  character's sources, which runs the `PlayerStatSources` hook, which called the same function again, and
+  again: infinite recursion, `Stack overflow.`, and the Gateway process died - which is why a player saw
+  *"failed to connect to an instance"*. The named effect term is now read out of the `sources` the hook is
+  handed (they are the character's raw sources), so nothing is built twice.
+* **Fixed - the 25 MB crash log.** The aura, shrine and charge syncs retried their bridge send on every
+  frame when the shim refused it (outside an instance it refuses every one), writing a full stack trace per
+  attempt. The three now go through one `BridgeSend`: gated on the handshake, a refusal is written once and
+  retried five seconds later, and the panels say *"waiting for an instance"* instead of retrying.
 # Changelog
 
 Every released version of **Essential Tools** (`essentialtools`: the `essentialtools.dll` server half and the

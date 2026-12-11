@@ -65,13 +65,12 @@ public sealed partial class EssentialToolsClientMod
             }), EssentialChargeProtocol.StateType));
     }
 
-    void ChargeSync()
+    void ChargeSync() => BridgeSend("charge sync", () =>
     {
         if (_context is not { } ctx) return;
         _chargeAskedAt = Environment.TickCount64;
-        try { ctx.Net.Send(new EssentialChargeReq(EssentialChargeProtocol.Sync), EssentialChargeProtocol.ReqType); }
-        catch (Exception e) { Crash("charge sync", e); }
-    }
+        ctx.Net.Send(new EssentialChargeReq(EssentialChargeProtocol.Sync), EssentialChargeProtocol.ReqType);
+    });
 
     void SaveCharges()
     {
@@ -115,7 +114,12 @@ public sealed partial class EssentialToolsClientMod
     void DrawCharges(IOverlayDraw ui)
     {
         if (_chargeAvailable.Count == 0 || Environment.TickCount64 - _chargeAskedAt > 1000) ChargeSync();
-        if (_chargeAvailable.Count == 0) { ui.TextDisabled("Waiting for the server's charge types."); return; }
+        if (_chargeAvailable.Count == 0)
+        {
+            ui.TextDisabled(BridgeReady() ? "Waiting for the server's charge types."
+                : "Waiting for an instance - the bridge answers inside one.");
+            return;
+        }
 
         foreach (var info in _chargeAvailable)
         {

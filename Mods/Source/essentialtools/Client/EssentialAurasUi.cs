@@ -93,13 +93,12 @@ public sealed partial class EssentialToolsClientMod
 
     /// <summary>Asks the server half what is running. Sends are gated on the client's handshake, exactly as
     /// the minimap's and the spectres' are, so the answer is the server's own state.</summary>
-    void AuraSync()
+    void AuraSync() => BridgeSend("aura sync", () =>
     {
         if (_context is not { } ctx) return;
         _auraAskedAt = Environment.TickCount64;
-        try { ctx.Net.Send(new EssentialAuraReq(EssentialAuraProtocol.Sync), EssentialAuraProtocol.ReqType); }
-        catch (Exception e) { Crash("aura sync", e); }
-    }
+        ctx.Net.Send(new EssentialAuraReq(EssentialAuraProtocol.Sync), EssentialAuraProtocol.ReqType);
+    });
 
     void AuraSend(AuraDef def, int level)
     {
@@ -148,7 +147,8 @@ public sealed partial class EssentialToolsClientMod
             if (ui.SmallButton("Refresh")) AuraSync();
             ui.SetNextItemWidth(160f * ui.Scale);
             ui.InputText("##aura_search", ref _auraSearch, hint: "filter", maxLength: 48);
-            if (!_auraLive) ui.TextDisabled("(waiting for the server's answer)");
+            if (!_auraLive) ui.TextDisabled(BridgeReady() ? "(waiting for the server's answer)"
+                : "(waiting for an instance - the bridge answers inside one)");
 
             // Ten auras to a page, the way the shrine panel pages its list: a long list in one window is a
             // window you have to hunt through. A new filter starts again at the first page.

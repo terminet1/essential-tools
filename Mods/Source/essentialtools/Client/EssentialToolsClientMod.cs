@@ -799,6 +799,34 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         return w.ToArray();
     }
 
+    // When a bridge send last failed: outside an instance the shim refuses the packet, and retrying that on
+    // every frame wrote a 25 MB crash log in two hours. One refusal is written down and tried again five
+    // seconds later, so the panel simply says it is waiting instead.
+    long _bridgeFailedAt;
+
+    /// <summary>Whether the mod's bridge can be spoken to: the same handshake the minimap's, the spectres' and
+    /// the shrines' requests are gated on. Outside an instance (the menu, the login screen) it cannot.</summary>
+    bool BridgeReady() => _context is { } ctx && ctx.Net is { IsHandshakeComplete: true };
+
+    /// <summary>Sends over the mod's bridge with a backoff. A refused send is one line in the crash log, not one
+    /// per frame, and the next attempt is five seconds later.</summary>
+    void BridgeSend(string what, Action send)
+    {
+        if (!BridgeReady()) return;
+        long now = Environment.TickCount64;
+        if (_bridgeFailedAt != 0 && now - _bridgeFailedAt < 5000) return;
+        try
+        {
+            send();
+            _bridgeFailedAt = 0;
+        }
+        catch (Exception e)
+        {
+            _bridgeFailedAt = now;
+            Crash(what, e);
+        }
+    }
+
     /// <summary>Appends a crash line to the mod's own folder. LECE's log scrolls, and a renderer fault can take the
     /// window with it, so anything that goes wrong also lands on disk with the time, what it was doing and the
     /// stack trace — that is what makes a client-only failure diagnosable after the fact.</summary>
