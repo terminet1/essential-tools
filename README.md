@@ -1,25 +1,22 @@
-﻿# Essential Tools
+# Essential Tools
 
-Auto Sort and Flask Master in one LocalExile mod, plus the StartKit starting-gear module and the leagues that
-list it. Version 1.2.0.
+Auto Sort, Flask Master, the spectre library and the auras in one LocalExile mod. Version 1.2.0.
 
 - **Author** S1CKGAMIN
 - **Mod id** `essentialtools` (server half `essentialtools.dll`, client half `essentialtools.Client.dll`)
-- **Module id** `StartKit`
 - **Client build** 3.29.3d and 3.29.3c; **SDK** LECE 1.6.11+; **runtime** .NET 10
 
 | | |
 |---|---|
 | `Mods/Source/essentialtools/` | the mod's source: server half (`Server/`), LECE client half (`Client/`), the shared wire contracts in its root |
-| `Modules/Core/Player/StartKit/` | the server module's source |
-| `Leagues/*/modules.json` | the leagues that list `Core/Player/StartKit` |
 | `Release/` | the compiled halves, laid out exactly as they land in a LocalExile install |
+| a companion module | [**startkit-module**](https://github.com/terminet1/startkit-module) — a new character starts fully equipped with gear they can wear at level 1, plus gold. Its own repository, because a module is not a mod |
 
 ### Status
 
 | Feature | |
 |---|---|
-| Auto Sort, pickup, toasts, flasks, minimap, spectres, StartKit | working |
+| Auto Sort, pickup, toasts, flasks, minimap, spectres | working |
 | **Auras** | **partially working — see section 9.** The icon shows and nothing crashes, but the character's stats may not change yet |
 
 Everything else is usable; the auras are the one part still being finished, and they are marked as such wherever they
@@ -50,26 +47,22 @@ No build needed. Copy each of these over your LocalExile tree, keeping the paths
 |---|---|
 | `Release/Mods/Binaries/essentialtools/` | `Mods/Binaries/essentialtools/` |
 | `Release/Client/Mods/essentialtools/` | `Client/Mods/essentialtools/` |
-| `Release/Modules/Core/Player/StartKit/` | `Modules/Core/Player/StartKit/` |
 
 Then:
 
 1. **Restart the Gateway.** It compiles the mod's server scripts into `Mods/Binaries/` (about a second after the
-   last file lands) and hot-reloads them, but a league's module list is read once at startup — the StartKit
-   module only loads after a restart.
+   last file lands) and hot-reloads them, so a server restart is not needed for a rebuild.
 2. **Restart the client.** The client half is a LECE plugin, loaded once at game start.
 3. In game, enable the mod if you have not: `/mod_enable essentialtools`, or Waypoint → Mods.
 
-The module's part is per-league: a league lists it in `Leagues/<name>/modules.json`, and the sixteen playable
-leagues shipped here do. To add or remove it per league without touching the files, put it in
-`data/league-modules.json` — `{"Standard": {"add": ["Core/Player/StartKit"]}}` or `remove`.
+The companion [**StartKit**](https://github.com/terminet1/startkit-module) module is a module rather than part
+of this mod, so a league enables it in its `modules.json` instead — see its own repository.
 
 ### Build it yourself
 
 ```
 dotnet build Mods/Source/essentialtools/Server/EssentialTools.csproj
 dotnet build Mods/Source/essentialtools/Client/EssentialTools.Client.csproj
-dotnet build Modules/Core/Player/StartKit/StartKit.csproj
 ```
 
 ---
@@ -256,35 +249,8 @@ is to deliver the same scaled values through the documented `GameEvents.Stats` /
 
 ---
 
-## 10. StartKit (the module)
 
-A new character's first login is fully equipped:
-
-| Slot | Item |
-|---|---|
-| Boots | **Seven-League Step** — movement speed from the start |
-| Body armour | **Tabula Rasa** — a seven-socketed white |
-| Helmet | **Goldrim** — resistances, so the first act is survivable |
-| Gloves, belt, amulet, two rings | **rares** with affixes suitable for the character's own minimum level |
-| Weapon | a **rare** of the class's own level-1 base — a wand for a Witch, a bow for a Ranger, a sceptre for a Templar, a dagger for a Shadow, a sword for Marauder, Dueler and Scion |
-| Gold | **1,000,000** in the account's own, as `/set_gold` adds it |
-
-The rares are rolled at the configured affix level: a character of level 1 gets level 1 affixes — the weakest
-tiers of each modifier — exactly the way a level 1 gem gives level 1 values.
-
-| Setting | Values | Default |
-|---|---|---|
-| `enabled` | true/false | true |
-| `gold` | 0..2,000,000,000 | 1,000,000 |
-| `affixLevel` | 1..25 | 1 |
-
-The kit is given once per character (a flag in its own saved data); `/startkit` gives it by hand, and
-`/startkit again` forces it. A slot that already holds something is left alone, and the chat line names
-everything that fitted.
-
----
-
-## 11. Where the state lives
+## 10. Where the state lives
 
 | File | |
 |---|---|
@@ -295,7 +261,7 @@ everything that fitted.
 | `<mod data dir>/crash.log` | every client-side failure, with a stack trace |
 | `data/modules/startkit.json` | the module's own settings |
 
-## 12. Troubleshooting
+## 11. Troubleshooting
 
 | | |
 |---|---|
@@ -307,7 +273,7 @@ everything that fitted.
 
 Server logs: `logs/live-gateway.log`. Client logs: `logs/nativemods-shim.log`.
 
-## 13. How it is built
+## 12. How it is built
 
 The mod follows LocalExile's modding rules: official hooks only, no reflection, patching or injected anything,
 a strict `Server/`↔`Client/` boundary, and the wire contracts as `.cs` files in the mod's own root compiled into
