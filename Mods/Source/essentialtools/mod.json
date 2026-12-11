@@ -1,0 +1,48 @@
+{
+    "id":  "essentialtools",
+    "name":  "Essential Tools",
+    "description":  "Auto Sort and Flask Master in one mod: sort the inventory and stash from a key or a button, an ImGui panel for the auto-pickup radius, a bridge-backed minimap you can resize and travel from, a currency tracker, and automatic flasks with an FPS/CPU readout.",
+    "author":  "S1CKGAMIN",
+    "version":  "1.1.0",
+    "compatibleClientVersions":  [
+                                     "0.7.3-beta"
+                                 ],
+    "kind":  "feature",
+    "leagues":  "all",
+    "depends":  [
+                    "Game"
+                ],
+    "assembly":  "essentialtools.dll",
+    "enabled":  true,
+    "nativeClient":  {
+                         "required":  false,
+                         "sdkVersionRange":  "\u003e=1.6.0 \u003c2.0.0",
+                         "supportedBuilds":  [
+                                                 "3.29.3d",
+                                                 "3.29.3c"
+                                             ],
+                         "assembly":  "essentialtools.Client.dll",
+                         "replaces":  [
+
+                                      ],
+                         "rawAccess":  false,
+                         "customOpcodes":  [
+
+                                              ],
+                         "gealBuiltins":  [
+
+                                            ],
+                         "customControls":  [
+
+                                              ],
+                         "contentRegistries":  [
+
+                                                 ],
+                         "serverHalf":  {
+                                              "id":  "essentialtools",
+                                              "minVersion":  "1.0.0",
+                                              "supportsGracefulFallback":  true,
+                                              "channelName":  "essentialtools"
+                                          }
+                     }
+}

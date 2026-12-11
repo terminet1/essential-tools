@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The starting kit (README.md): a new character's first login gets a full set of gear and gold. Everything
+       else is in Modules/Directory.Build.props, which makes this a module. -->
+
+</Project>

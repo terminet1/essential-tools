@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "settings": {
+    "by": {
+      "type": "choice",
+      "default": "type",
+      "options": [
+        { "value": "type", "label": "By type" },
+        { "value": "value", "label": "By value" }
+      ],
+      "label": "Sort order",
+      "description": "By type groups identical base types together, best item first. By value puts uniques, then rares, then magics, then normals first, still grouped by item family."
+    },
+    "scope": {
+      "type": "choice",
+      "default": "character",
+      "options": [
+        { "value": "character", "label": "This character" },
+        { "value": "account", "label": "The account, in this league" }
+      ],
+      "label": "Spectre library",
+      "description": "Whose spectres this character's library holds: its own, or the one its account shares in this league. /spectres scope changes it per character."
+    }
+  }
+}

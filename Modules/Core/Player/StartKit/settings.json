@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "settings": {
+    "enabled": {
+      "type": "bool",
+      "default": true,
+      "label": "Give the kit",
+      "description": "Whether a character's first login gets the starting gear and gold at all."
+    },
+    "gold": {
+      "type": "integer",
+      "default": 1000000,
+      "min": 0,
+      "max": 2000000000,
+      "step": 1000,
+      "unit": "gold",
+      "label": "Starting gold",
+      "description": "How much gold a new character starts with, added to the account's own gold, as /set_gold adds it."
+    },
+    "affixLevel": {
+      "type": "integer",
+      "default": 1,
+      "min": 1,
+      "max": 25,
+      "step": 1,
+      "unit": "level",
+      "label": "Gear affix level",
+      "description": "The level of the affixes the rares are rolled with: a character of level 1 gets level 1 affixes, the weakest tiers of each modifier, the way a level 1 gem gives level 1 values."
+    }
+  }
+}

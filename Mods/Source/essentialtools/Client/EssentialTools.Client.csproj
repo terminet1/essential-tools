@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LocalExile.Mods.EssentialTools.Client</RootNamespace>
+    <AssemblyName>essentialtools.Client</AssemblyName>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\..\Binaries\essentialtools\Client\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <Precompile>false</Precompile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Undo Mod.props' server defaults: this is the LECE client assembly, not a server mod. -->
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\src\GameServer.Modding\GameServer.Modding.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\src\GameServer.Gateway\GameServer.Gateway.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\src\GameServer.Core\GameServer.Core.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\..\..\..\Modules\Core\Game\Game.csproj" />
+    <None Remove="mod.json" />
+    <Content Remove="Leagues\**;sql\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared wire contracts are in the mod's root and compiled into both halves, with no cross-assembly reference. -->
+    <Compile Include="..\EssentialToolsProtocol.cs" Link="Shared\EssentialToolsProtocol.cs" />
+    <Compile Include="..\EssentialSpectres.cs" Link="Shared\EssentialSpectres.cs" />
+    <Compile Include="..\EssentialAuraList.cs" Link="Shared\EssentialAuraList.cs" />
+    <Compile Include="..\EssentialAuraWire.cs" Link="Shared\EssentialAuraWire.cs" />
+    <None Include="..\mod.json" Link="mod.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <LocalExileRoot Condition="'$(LocalExileRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\..</LocalExileRoot>
+    <LeceSdkProject Condition="'$(LeceSdkProject)' == ''">$(LocalExileRoot)\..\LocalExile-ClientExtender\src\LocalExile.Client.Sdk\LocalExile.Client.Sdk.csproj</LeceSdkProject>
+    <LECE_SDK_PATH Condition="'$(LECE_SDK_PATH)' == ''">$(LocalExileRoot)\Client\nativemods-host\LocalExile.Client.Sdk.dll</LECE_SDK_PATH>
+    <LeceSdkDll Condition="Exists('$(LECE_SDK_PATH)\LocalExile.Client.Sdk.dll')">$(LECE_SDK_PATH)\LocalExile.Client.Sdk.dll</LeceSdkDll>
+    <LeceSdkDll Condition="'$(LeceSdkDll)' == ''">$(LECE_SDK_PATH)</LeceSdkDll>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(LeceSdkProject)')">
+    <ProjectReference Include="$(LeceSdkProject)" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('$(LeceSdkProject)')">
+    <Reference Include="LocalExile.Client.Sdk">
+      <HintPath>$(LeceSdkDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

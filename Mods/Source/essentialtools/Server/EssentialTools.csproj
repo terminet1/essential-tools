@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Essential Tools (README.md). Everything else is in Mod.props via the root Directory.Build.props:
+       compiled against GameServer.Modding, Gateway, Core and the Game module, built to
+       Mods/Binaries/essentialtools/. The spectre half was ported from the Spectre Manager mod and speaks
+       the module's static surface the same way it does, so Program and Game are static usings here. -->
+
+  <ItemGroup>
+    <Using Include="Program" Static="true" />
+    <Using Include="Game" Static="true" />
+  </ItemGroup>
+
+</Project>
