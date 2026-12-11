@@ -241,6 +241,14 @@ public sealed partial class EssentialToolsClientMod : IClientMod
             return;
         }
 
+        // What a new character does first, in order: the panel says it, so nobody has to be told.
+        ui.TextDisabled("New here? Open this panel with G. Then, in order:");
+        ui.BulletText("Y sorts your inventory, J sorts an open stash tab");
+        ui.BulletText(". opens the flask panel, L the spectres, K the shrines, O the auras");
+        ui.BulletText("Run a shrine (K) or hold charges (below) before you start a map");
+        ui.BulletText("Every key can be changed in the Keys block below");
+        ui.Separator();
+
         if (ui.Button("Sort inventory", 180, 0)) Ask("/sort inventory");
         ui.SameLine();
         ui.TextDisabled("Y");
