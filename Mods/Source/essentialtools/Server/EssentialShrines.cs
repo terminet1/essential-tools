@@ -20,7 +20,10 @@ namespace LocalExile.Mods.EssentialTools;
 ///   where <c>ClassAttributes</c> replaces the pool-shaped ones with the pools' own values.
 ///
 /// An effect ends when its seconds are up (or the player leaves the area), and the buff is removed with the
-/// matching <c>Buffs.Clear</c>.
+/// matching <c>Buffs.Clear</c>. An endless effect (the panel's Unlimited box) is not a buff without a timer:
+/// its icon carries the longest timer there is and is renewed before that timer can run out, every few
+/// seconds, so its countdown is always ticking and the effect is permanent in practice — and if the
+/// gateway's own reconcile ever takes the icon, the next renewal puts it straight back.
 /// </summary>
 public sealed class EssentialShrines
 {
@@ -29,7 +32,14 @@ public sealed class EssentialShrines
     // What each player has running: shrine id -> (definition, ends at). Clearing is per-player state, so it is
     // weak-keyed on the connection and dropped with it.
     readonly Dictionary<Player, Dictionary<string, (ShrineCatalog.ShrineDefinition Definition, double Until)>> _on = new(ReferenceEqualityComparer.Instance);
+    // When each player's endless effects were last renewed, so the renewal runs every few seconds and not
+    // every tick. Weak on the connection, like the running state above.
+    readonly Dictionary<Player, double> _renewed = new(ReferenceEqualityComparer.Instance);
     readonly EssentialToolsBridge _bridge;
+
+    // How often an endless effect's buff is renewed. Its timer is put back to the longest one there is, well
+    // before it can reach zero.
+    const double RenewSeconds = 5;
 
     public EssentialShrines(IModContext mod, EssentialToolsBridge bridge)
     {
@@ -51,12 +61,21 @@ public sealed class EssentialShrines
         _mod.Lifetime.Own(GameEvents.PlayerStatSources.Add(id, AddStats));
         // One area tick: what ran out ends, and its buff goes with it.
         _mod.Lifetime.Own(GameEvents.AreaTick.Add(id, GameEvents.Always(Expire)));
-        _mod.Lifetime.Own(GameEvents.PlayerLeaving.Add(id, (player, _) => { _on.Remove(player); return Task.CompletedTask; }));
+        _mod.Lifetime.Own(GameEvents.PlayerLeaving.Add(id, (player, _) =>
+        {
+            _on.Remove(player);
+            _renewed.Remove(player);
+            return Task.CompletedTask;
+        }));
         _mod.Lifetime.Own(GameEvents.PlayerEntered.Add(id, player => { Welcome(player); return Task.CompletedTask; }));
         _mod.Log($"Essential Tools: {ShrineCatalog.All.Count} shrine effects available with /shrine and the Shrines panel.");
     }
 
-    public void Release() => _on.Clear();
+    public void Release()
+    {
+        _on.Clear();
+        _renewed.Clear();
+    }
 
     // ---- the chat command, the same state the panel drives ----
 
@@ -122,12 +141,14 @@ public sealed class EssentialShrines
         if (!unlimited) seconds = Math.Clamp(seconds, 1, EssentialShrineProtocol.MaxSeconds);
 
         if (!_on.TryGetValue(player, out var running)) _on[player] = running = new(StringComparer.Ordinal);
-        // An endless effect has no end time, so the tick never expires it and the client shows no countdown.
+        // An endless effect has no end time, so the tick never expires it.
         running[shrine.Id] = (shrine, unlimited ? double.PositiveInfinity : AreaTime(player) + seconds);
+        if (unlimited) _renewed[player] = AreaTime(player);
 
-        // The icon and its countdown, through the area's own Buffs component. An endless one carries no countdown.
+        // The icon and its countdown, through the area's own Buffs component. An endless one carries the
+        // longest timer there is, and the tick renews it before that timer can run out.
         player.Area.Buffs.Set(player.Id, new Buff(shrine.BuffRow, player.Id,
-            U68: unlimited ? null : Buff.Seconds(seconds)));
+            U68: unlimited ? Buff.Seconds(EssentialShrineProtocol.MaxSeconds) : Buff.Seconds(seconds)));
         Invalidated(player);
 
         string stats = shrine.Stats.Count == 0 ? "no stats" : string.Join(", ", shrine.Stats.Select(s => $"0x{s.Key:x}={s.Value}"));
@@ -143,13 +164,13 @@ public sealed class EssentialShrines
     {
         if (!_on.TryGetValue(player, out var running) || running.Count == 0) return sources;
         sources[Stat.HasShrineEffect] = 1;
-        foreach (var (_, (_, _)) in running)
-            foreach (var (key, value) in running.Values.SelectMany(v => v.Definition.Stats))
-                sources[key] = sources.GetValueOrDefault(key) + value;
+        foreach (var (key, value) in running.Values.SelectMany(v => v.Definition.Stats))
+            sources[key] = sources.GetValueOrDefault(key) + value;
         return sources;
     }
 
-    /// <summary>One tick: an effect whose seconds are up ends, and its buff goes with it.</summary>
+    /// <summary>One tick: an effect whose seconds are up ends and its buff goes with it, and an endless effect's
+    /// buff is renewed before its timer can run out.</summary>
     async Task Expire(Player player, double _)
     {
         if (!_on.TryGetValue(player, out var running) || running.Count == 0) return;
@@ -159,6 +180,22 @@ public sealed class EssentialShrines
             if (!running.Remove(id, out var ended)) continue;
             player.Area.Buffs.Clear(player.Id, ended.Definition.BuffRow, player.Id);
         }
+
+        // The endless ones: their buff is put back to the longest timer there is every few seconds, so the
+        // countdown on the buff bar never reaches zero and the effect cannot be taken away by a reconcile.
+        bool endless = false;
+        foreach (var (_, (def, until)) in running)
+        {
+            if (!double.IsPositiveInfinity(until)) continue;
+            endless = true;
+            double last = _renewed.TryGetValue(player, out var at) ? at : 0;
+            if (now - last < RenewSeconds) continue;
+            _renewed[player] = now;
+            player.Area.Buffs.Set(player.Id, new Buff(def.BuffRow, player.Id,
+                U68: Buff.Seconds(EssentialShrineProtocol.MaxSeconds)));
+        }
+        if (endless) _renewed.TryAdd(player, now);
+
         if (running.Count == 0) _on.Remove(player);
         if (player.Closed || player.LeavingArea) return;
         await Task.CompletedTask.ConfigureAwait(false);

@@ -11,7 +11,7 @@ namespace LocalExile.Mods.EssentialTools.Client;
 ///
 /// The panel does not decide anything: a box or a slider sends the request over the mod's bridge, and the
 /// server answers with what is actually running. What is drawn is that answer, so the panel and the game
-/// never disagree — and when the panel opens it asks for the state once (which needs the LECE handshake the
+/// never disagree ÔÇö and when the panel opens it asks for the state once (which needs the LECE handshake the
 /// shim sends, like every other bridge message in this mod). What runs is also remembered locally, so the
 /// boxes are shown before the answer arrives.
 ///
@@ -31,6 +31,8 @@ public sealed partial class EssentialToolsClientMod
     bool _auraOpen;
     bool _auraPinned;
     string _auraSearch = "";
+    string _auraSearchShown = "";
+    int _auraPage;            // which page of the list is drawn, 0-based
     // What the server says is running, and what this client last sent (shown before the answer arrives).
     readonly Dictionary<string, int> _auras = new(StringComparer.OrdinalIgnoreCase);
     bool _auraLive;               // the server's answer is in, so the local copy is not drawn
@@ -44,8 +46,8 @@ public sealed partial class EssentialToolsClientMod
         context.TrackDisposable(context.Game.Input.Keybinds.Register(
             "essentialtools.auras_panel", "Essential Tools: show or hide the aura panel",
             KeyChord.FromKey(0x4F),                     // VK_O
-            () => context.Scheduler.RunOnGameThread(() => _auraOpen = !_auraOpen),
-            allowWhenTextInputFocused: true, suppressGameInput: true));
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey("essentialtools.auras_panel", 0x4F))) _auraOpen = !_auraOpen; }),
+            allowWhenTextInputFocused: false, suppressGameInput: true));
         _auraFile = Path.Combine(context.ModDataDirectory, "auras.json");
         if (File.Exists(_auraFile))
         {
@@ -148,16 +150,24 @@ public sealed partial class EssentialToolsClientMod
             ui.InputText("##aura_search", ref _auraSearch, hint: "filter", maxLength: 48);
             if (!_auraLive) ui.TextDisabled("(waiting for the server's answer)");
 
-            // One row per aura: its box, then the level it runs at while it is checked.
+            // Ten auras to a page, the way the shrine panel pages its list: a long list in one window is a
+            // window you have to hunt through. A new filter starts again at the first page.
+            List<AuraDef> shown = [.. EssentialAuraList.All.Where(
+                d => _auraSearch.Length == 0 || d.Name.Contains(_auraSearch, StringComparison.OrdinalIgnoreCase))];
+            if (_auraSearch != _auraSearchShown) { _auraSearchShown = _auraSearch; _auraPage = 0; }
+            int pages = Math.Max(1, (shown.Count + PageSize - 1) / PageSize);
+            _auraPage = Math.Clamp(_auraPage, 0, pages - 1);
+            DrawPageBar(ui, _auraPage, pages, shown.Count, "auras", page => _auraPage = page);
+
+            // One row per aura on this page: its box, then the level it runs at while it is checked.
             ui.BeginTable("##auras", 3, OverlayTableFlags.BordersInnerH | OverlayTableFlags.RowBg | OverlayTableFlags.SizingStretchProp);
             {
                 ui.TableSetupColumn("Aura", OverlayTableColumnFlags.WidthStretch, 3f);
                 ui.TableSetupColumn("On", OverlayTableColumnFlags.WidthFixed, 40f);
                 ui.TableSetupColumn("Level", OverlayTableColumnFlags.WidthFixed, 160f);
 
-                foreach (var def in EssentialAuraList.All)
+                foreach (var def in shown.Skip(_auraPage * PageSize).Take(PageSize))
                 {
-                    if (_auraSearch.Length > 0 && !def.Name.Contains(_auraSearch, StringComparison.OrdinalIgnoreCase)) continue;
                     bool on = _auras.ContainsKey(def.EffectId);
                     ui.TableNextRow(0u, 26f);
 

@@ -76,6 +76,7 @@ public sealed partial class EssentialToolsClientMod : IClientMod
     bool _mapPinned;
     bool _mapFollow = true;     // keep the player centred
     bool _mapEntities = true;   // show entity pointers
+    bool _mapTileGrid = true;   // the 23-cell tile grid
     OverlayTextureHandle _mapTex;
     ushort _mapHash;
     uint _mapSeed;
@@ -121,37 +122,37 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         context.TrackDisposable(game.Input.Keybinds.Register(
             SortInvKeybindId, "Essential Tools: sort your inventory",
             KeyChord.FromKey(SortInventoryKey),
-            () => context.Scheduler.RunOnGameThread(() => { _keyAnsweredAt = Environment.TickCount64; Ask("/sort inventory"); }),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(SortInvKeybindId, SortInventoryKey))) Ask("/sort inventory"); }),
             allowWhenTextInputFocused: false, suppressGameInput: false));
         context.TrackDisposable(game.Input.Keybinds.Register(
             SortStashKeybindId, "Essential Tools: sort every open stash tab",
             KeyChord.FromKey(SortStashKey),
-            () => context.Scheduler.RunOnGameThread(() => { _keyAnsweredAt = Environment.TickCount64; Ask("/sort stash"); }),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(SortStashKeybindId, SortStashKey))) Ask("/sort stash"); }),
             allowWhenTextInputFocused: false, suppressGameInput: false));
         context.TrackDisposable(game.Input.Keybinds.Register(
             HudKeybindId, "Essential Tools: show or hide the panel",
             KeyChord.FromKey(HudKey),
-            () => context.Scheduler.RunOnGameThread(() => { _keyAnsweredAt = Environment.TickCount64; _hudOpen = !_hudOpen; }),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(HudKeybindId, HudKey))) _hudOpen = !_hudOpen; }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             PinKeybindId, "Essential Tools: pin or unpin the panel",
             KeyChord.FromKey(PinKey),
-            () => context.Scheduler.RunOnGameThread(() => { _keyAnsweredAt = Environment.TickCount64; _pinned = !_pinned; SavePin(); }),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(PinKeybindId, PinKey))) { _pinned = !_pinned; SavePin(); } }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             MapKeybindId, "Essential Tools: show or hide the minimap",
             KeyChord.FromKey(MapKey),
-            () => context.Scheduler.RunOnGameThread(() => { _keyAnsweredAt = Environment.TickCount64; _mapOpen = !_mapOpen; }),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(MapKeybindId, MapKey))) _mapOpen = !_mapOpen; }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             PanelToggleKeybindId, "Essential Tools: show or hide the panel (the overlay's Insert, on ,)",
             KeyChord.FromKey(PanelToggleKey),
-            () => context.Scheduler.RunOnGameThread(() => { _keyAnsweredAt = Environment.TickCount64; _hudOpen = !_hudOpen; }),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(PanelToggleKeybindId, PanelToggleKey))) _hudOpen = !_hudOpen; }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
         context.TrackDisposable(game.Input.Keybinds.Register(
             FlaskKeybindId, "Flask Master: show or hide the flask panel",
             KeyChord.FromKey(FlaskKey),
-            () => context.Scheduler.RunOnGameThread(() => _flaskOpen = !_flaskOpen),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(FlaskKeybindId, FlaskKey))) _flaskOpen = !_flaskOpen; }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
         _button = game.Screens.RegisterSlotButton(
             ScreenSlot.InventoryToolbar, "essentialtools", "Sort",
@@ -185,13 +186,16 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         game.Overlay.RegisterRenderer("essentialtools.flask", DrawFlask, priority: 8, drawWhenHidden: true);
         game.Overlay.RegisterRenderer("essentialtools.map", DrawMap, priority: 5, drawWhenHidden: true);
         game.Overlay.RegisterRenderer("essentialtools.shrines", DrawShrines, priority: 4, drawWhenHidden: true);
+        game.Overlay.RegisterRenderer("essentialtools.auras", DrawAuras, priority: 3, drawWhenHidden: true);
         game.Overlay.RegisterRenderer("essentialtools.spectres", DrawSpectres, priority: 3, drawWhenHidden: true);
         LoadHints(context, game);
         LoadFlask();
         LoadSpectres(context, game);
         LoadShrines(context, game);
+        LoadAuras(context);
+        LoadCharges(context);
         LoadToasts(context, game);
-        context.Logger.Info("Essential Tools client half loaded (Y inventory, J stash, G/, panel, P pin, M minimap, . flasks).");
+        context.Logger.Info("Essential Tools client half loaded (Y inventory, J stash, G/, panel, P pin, M minimap, . flasks, L spectres, K shrines, O auras).");
     }
 
     public void Unload()
@@ -292,6 +296,21 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         if (ui.Button("Shrines", 180, 0)) _shrineOpen = !_shrineOpen;
         ui.SameLine();
         ui.TextDisabled("the shrine effects: run one on yourself for a while (K)");
+        if (ui.Button("Auras", 180, 0)) _auraOpen = !_auraOpen;
+        ui.SameLine();
+        ui.TextDisabled("aura toggles at a gem level, no reservation (O)");
+
+        // The charges: endurance, frenzy and power, each its own box, count, duration and for-ever box.
+        ui.SeparatorText("Charges");
+        DrawCharges(ui);
+
+        // The keys: click a bind, press the key, done. Reset puts it back.
+        ui.Separator();
+        ui.TextDisabled("Toggle keys - click one, press the new key (Esc cancels):");
+        foreach (var bind in ToggleBinds)
+        {
+            DrawBindRow(ui, bind);
+        }
 
         // The other two windows, and the tracker's switch.
         ui.Separator();
@@ -430,6 +449,28 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         }
     }
 
+    /// <summary>The entities over the map, the overlay mod's own taxonomy and colours (OverlayResearchPages.cs:333):
+    /// monsters red, NPCs green, a waypoint the accent blue, a transition the gold and everything else the muted
+    /// grey, each as a filled circle in its cell.</summary>
+    void DrawMapEntities(IOverlayDraw ui, float x0, float y0)
+    {
+        if (_context is not { } ctx) return;
+        foreach (var e in ctx.Game.World.GetEntities(new WorldEntityQuery(MaxResults: 300)))
+        {
+            float ex = x0 + ((e.GridX + 0.5f) * _mapZoom);
+            float ey = y0 + ((_mapGridH - 0.5f - e.GridY) * _mapZoom);
+            uint col = e.Kind switch
+            {
+                WorldEntityKind.Monster => 0xFF3030FFu,      // monsters red
+                WorldEntityKind.Npc => 0xFF40FF40u,          // NPCs green
+                WorldEntityKind.MinimapIcon => 0xFFFFC000u,  // waypoints and the map's own icons
+                WorldEntityKind.AreaTransition => 0xFF40C0FFu, // a transition
+                _ => 0xFFC0C0C0u,                            // everything else
+            };
+            ui.CanvasCircle(ex, ey, e.Kind == WorldEntityKind.Monster ? 4f : 3f, col, true);
+        }
+    }
+
     void DrawMapCore(IOverlayDraw ui)
     {
         // Same rule as the panel: hidden emits nothing, so there is no empty shell left behind.
@@ -464,6 +505,8 @@ public sealed partial class EssentialToolsClientMod : IClientMod
         if (ui.Checkbox("Follow", ref _mapFollow)) SavePin();
         ui.SameLine();
         if (ui.Checkbox("Entities", ref _mapEntities)) SavePin();
+        ui.SameLine();
+        { bool was = _mapTileGrid; ui.Checkbox("Grid", ref _mapTileGrid); if (_mapTileGrid != was) SavePin(); }
         ui.SameLine();
         { bool was = _mapPinned; ui.Checkbox("Pin", ref _mapPinned); if (_mapPinned != was) SavePin(); }
         ui.SameLine();
@@ -536,8 +579,8 @@ public sealed partial class EssentialToolsClientMod : IClientMod
             }
             else ui.CanvasRect(x0, y0, x1, y1, 0x60808080u, false, 1f);
 
-            // The 23-cell tile grid, the way the game's own map is divided.
-            if (_mapZoom >= 0.8f)
+            // The 23-cell tile grid, the way the game's own map is divided. Its own checkbox switches it off.
+            if (_mapTileGrid && _mapZoom >= 0.8f)
             {
                 uint grid = 0x1FFFFFFFu;
                 for (int gx = 0; gx <= _mapGridW; gx += 23)
@@ -546,22 +589,18 @@ public sealed partial class EssentialToolsClientMod : IClientMod
                     ui.CanvasLine(x0, y0 + ((_mapGridH - gy) * _mapZoom), x1, y0 + ((_mapGridH - gy) * _mapZoom), grid, 1f);
             }
 
-            // Entity pointers: monsters red, the rest amber.
-            if (_mapEntities && _context is { } ctx)
-            {
-                foreach (var e in ctx.Game.World.GetEntities(new WorldEntityQuery(MaxResults: 300)))
-                {
-                    float ex = x0 + ((e.GridX + 0.5f) * _mapZoom);
-                    float ey = y0 + ((_mapGridH - 0.5f - e.GridY) * _mapZoom);
-                    uint col = e.Kind == WorldEntityKind.Monster ? MonsterTint : OtherTint;
-                    ui.CanvasCircle(ex, ey, e.Kind == WorldEntityKind.Monster ? 4f : 3f, col, true);
-                }
-            }
+            // The entities, drawn by their own function: the overlay mod's taxonomy and colours.
+            if (_mapEntities) DrawMapEntities(ui, x0, y0);
 
-            // The player's own position.
+            // The player's own position, as the overlay mod draws it: a yellow triangle.
             if (local is { } me)
-                ui.CanvasCircle(x0 + ((me.GridX + 0.5f) * _mapZoom),
-                    y0 + ((_mapGridH - 0.5f - me.GridY) * _mapZoom), 5f, 0xFF40FF40u, true);
+                ui.CanvasTriangle(x0 + ((me.GridX + 0.5f) * _mapZoom),
+                    y0 + ((_mapGridH - 0.5f - me.GridY) * _mapZoom) - 6f,
+                    x0 + ((me.GridX + 0.5f) * _mapZoom) - 5f,
+                    y0 + ((_mapGridH - 0.5f - me.GridY) * _mapZoom) + 5f,
+                    x0 + ((me.GridX + 0.5f) * _mapZoom) + 5f,
+                    y0 + ((_mapGridH - 0.5f - me.GridY) * _mapZoom) + 5f,
+                    0xFFFFC000u, true);
 
             // Hovering tells you the cell, and right-clicking travels there through the bridge.
             if (canvas.IsHovered)
@@ -670,6 +709,7 @@ public sealed partial class EssentialToolsClientMod : IClientMod
             if (root.TryGetProperty("mapZoom", out var mz) && mz.TryGetSingle(out float z)) _mapZoom = Math.Clamp(z, 0.4f, 8f);
             _mapFollow = Bool(root, "mapFollow", _mapFollow);
             _mapEntities = Bool(root, "mapEntities", _mapEntities);
+            _mapTileGrid = Bool(root, "mapTileGrid", _mapTileGrid);
             _trackOn = Bool(root, "trackOn", _trackOn);
         }
         catch (Exception)
@@ -705,6 +745,7 @@ public sealed partial class EssentialToolsClientMod : IClientMod
                 mapZoom = _mapZoom,
                 mapFollow = _mapFollow,
                 mapEntities = _mapEntities,
+                mapTileGrid = _mapTileGrid,
                 trackOn = _trackOn,
                 toastSeconds = _toastSeconds,
                 hintsOn = _hintsOn

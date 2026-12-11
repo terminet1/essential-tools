@@ -47,7 +47,7 @@ public sealed partial class EssentialToolsClientMod
         context.TrackDisposable(game.Input.Keybinds.Register(
             EssentialSpectreProtocol.ToggleKeybindId, "Essential Tools: show or hide the spectre panel",
             KeyChord.FromKey(0x4C),                     // VK_L
-            () => context.Scheduler.RunOnGameThread(() => _spectreOpen = !_spectreOpen),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey(EssentialSpectreProtocol.ToggleKeybindId, 0x4C))) _spectreOpen = !_spectreOpen; }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
     }
 

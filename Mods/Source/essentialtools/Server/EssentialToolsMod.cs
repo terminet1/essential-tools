@@ -53,6 +53,8 @@ public sealed class EssentialToolsMod : IMod, IDisposable
     readonly EssentialToolsBridge _bridge = new();
     EssentialSpectreMod? _spectres;
     EssentialShrines? _shrines;
+    EssentialAuras? _auras;
+    EssentialCharges? _charges;
 
     bool ByValue => _choices.By is "value";
 
@@ -82,11 +84,15 @@ public sealed class EssentialToolsMod : IMod, IDisposable
             return Task.CompletedTask;
         }));
 
-        // The two other halves of this mod: the spectre library and the shrine effects.
+        // The four other halves of this mod: the spectre library, the shrine effects, the auras and the charges.
         _spectres = new EssentialSpectreMod(mod, _bridge);
         _spectres.Load();
         _shrines = new EssentialShrines(mod, _bridge);
         _shrines.Load();
+        _auras = new EssentialAuras(mod, _bridge);
+        _auras.Load();
+        _charges = new EssentialCharges(mod, _bridge);
+        _charges.Load();
 
         // The LECE bridge: the client half asks for the area's walkability and asks to be moved, over the same
         // 0xA0 NMOD envelope the overlay mod uses. Its hello says this mod's version.
@@ -112,6 +118,14 @@ public sealed class EssentialToolsMod : IMod, IDisposable
             // The shrine panel's boxes: run a shrine effect, or turn one off. The server answers with state.
             case EssentialShrineProtocol.ReqType:
                 return _shrines is { } shrines && await shrines.OnBridgeMessage(player, type, json).ConfigureAwait(false);
+
+            // The aura panel's boxes: run an aura at a level, or turn one off. The server answers with state.
+            case EssentialAuraProtocol.ReqType:
+                return _auras is { } auras && await auras.OnBridgeMessage(player, type, json).ConfigureAwait(false);
+
+            // The charge boxes: how many of a type, for how long, or for ever. The server answers with state.
+            case EssentialChargeProtocol.ReqType:
+                return _charges is { } charges && await charges.OnBridgeMessage(player, type, json).ConfigureAwait(false);
 
             case EssentialToolsProtocol.TravelActionType:
                 {
@@ -142,6 +156,8 @@ public sealed class EssentialToolsMod : IMod, IDisposable
         // Corpses laid and not raised are used up, as when their player leaves.
         _spectres?.Release();
         _shrines?.Release();
+        _auras?.Release();
+        _charges?.Release();
     }
 
     async Task Run(Player player, string[] args)
@@ -267,10 +283,26 @@ public sealed class EssentialToolsMod : IMod, IDisposable
                     await target.Send(InstanceItems.InventoryChange(rowInv, inventories.NextRevision(row), [], [entry]));
                     continue;
                 }
+
+                // The cursor has to be emptied, or the next pick-up is refused and the sort stops half-done:
+                // this is the step the game's own merge move makes when a stack is dropped onto another
+                // (ItemMoves.cs:207). What did not fit stays held as a smaller stack and goes back where it was.
+                InventoryItem? back = null;
+                if (stacking.Left > 0)
+                {
+                    inventories.SetStackSize(PlayerInventories.Cursor, taken.Id, stacking.Left);
+                    back = inventories.Place(row, entry.X, entry.Y, global::Game.ShapeOf, out _) is { Placed: { } landed } ? landed : null;
+                }
+                else inventories.Remove(PlayerInventories.Cursor, taken.Id);
+
+                // The row first, then the cursor: the game's own merge sequence (Items.cs:2975, SendMerged), which is the
+                // one the client's icons follow.
+                var added = new List<InventoryItem>(stacking.AddedItems);
+                if (back is { } put) added.Add(put);
+                await target.Send(InstanceItems.InventoryChange(rowInv, inventories.NextRevision(row),
+                    stacking.RemovedIds, added));
                 await target.Send(InstanceItems.InventoryChange(cursorInv,
                     inventories.NextRevision(PlayerInventories.Cursor), [taken.Id], []));
-                await target.Send(InstanceItems.InventoryChange(rowInv, inventories.NextRevision(row),
-                    stacking.RemovedIds, stacking.AddedItems));
                 folded++;
             }
         }

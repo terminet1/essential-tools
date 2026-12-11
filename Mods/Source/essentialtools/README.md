@@ -1,6 +1,6 @@
 # Essential Tools
 
-Two commands tidy a character's inventory and stash tabs: items grouped by type and packed side by side,
+**Version 1.5.0.** Two commands tidy a character's inventory and stash tabs: items grouped by type and packed side by side,
 with no gaps. A grid tab (a normal, premium or quad stash tab, or the character's own inventory) is filled
 row by row in that order; a slotted tab (currency, essence, fragment, map, divination, unique, delve,
 blight) puts every item type into the slot the client's own layout gives it.
@@ -96,7 +96,39 @@ The library itself is the game's own: every spectre the character raises is reme
 with their stored items, and the game's own bank is imported once per character. `/spectres` says the same in
 chat, and the saved library carries over from the Spectre Manager mod.
 
-## 4. Auras (the gem's own effect, at the level you pick)
+
+---
+
+## 4. Shrines (every shrine the game's data carries)
+
+The sort panel's **Shrines** button opens the shrine panel (`K`): 68 shrine effects, **ten to a page**,
+each with its own on/off box and how long it runs.
+
+* one row per shrine: its name, its box, and a **5-600 second** slider
+* **Unlimited** runs an effect until it is turned off by hand - its timer is renewed at the maximum every
+  few seconds, so the countdown on the buff bar never reaches zero and the grant cannot be taken away
+* the effect is the game's own: the icon rides the area's Buffs component and the stats ride the character's
+  own stat sources, so the numbers on the character sheet move
+* `/shrine <id> [seconds]`, `/shrine off <id>`, `/shrine off all` and `/shrine list` do the same in chat
+* the filter box narrows the list; `All off` turns everything off at once
+
+## 5. Charges (endurance, frenzy and power)
+
+The **Charges** section of the sort panel holds all three standard charges, each in its own block:
+
+* a box that holds the charges, and how many of them - **typed, from 1 to 20** (the game's own maximum is
+  three plus what a character's gear adds, so this is what an extra stack is for)
+* a **5-600 second** duration slider
+* a **For ever** box that renews the grant before it can run out, so the charges are held until you turn
+  them off
+* each charge does what the game's own per-charge stat says: attack and cast speed per Frenzy, physical and
+  elemental damage reduction per Endurance, critical strike chance per Power - and the icon on the buff bar
+  carries the number of charges as its stack count
+* `/charge <endurance|frenzy|power> <count> [seconds|forever]`, `/charge <type> off` and `/charge list`
+
+---
+
+## 6. Auras (the gem's own effect, at the level you pick)
 
 The sort panel's **Auras** button opens the aura panel: one row per aura the server models (Determination,
 Grace, Discipline, Precision, Haste, Anger, Hatred, Wrath, Zealotry, Malevolence, Envy, Clarity, Vitality, the
@@ -115,7 +147,7 @@ gear and passives scale it, exactly as they scale a gem.
 * `/aura <name> [level 1-25|off]` and `/aura list` say the same in chat
 * the auras run again at their levels after a relogin
 
-## 5. The commands
+## 7. The commands
 
 `/sort` with no arguments sorts everything it can reach.
 
@@ -134,6 +166,28 @@ gear and passives scale it, exactly as they scale a gem.
 
 `/sort stash 3` then sorts the currency tab on its own.
 
+
+### The keys, and rebinding them
+
+Every window has a key, and every one of them can be changed: the **Keys** block of the sort panel lists
+them with the key they are on now, and clicking one captures the next key you press (`Esc` cancels, and
+`Reset` puts the original key back). A rebind is saved to the client's own keybind file, so it survives a
+restart, and the keys strip at the top-left reads the live chord - it never goes stale.
+
+| Key | What it opens or does |
+|---|---|
+| `Y` | sort the inventory |
+| `J` | sort every open stash tab |
+| `G` or `,` | show or hide the sort panel |
+| `P` | pin or unpin the panel |
+| `M` | the minimap |
+| `.` | the Flask Master panel |
+| `L` | the spectre panel |
+| `K` | the shrine panel |
+| `O` | the aura panel |
+
+None of them fires while the chat box has focus, so typing a command never toggles a window.
+
 ### What it says back
 
 > `Auto Sort: moved 37 item(s) - inventory; stash tab 3 (CurrencyStash).`
@@ -148,7 +202,7 @@ and when an item could not fit:
 
 ---
 
-## 6. The order
+## 8. The order
 
 Items are laid out **by family first, then by base type name, then best item first**. The families, in order:
 
@@ -177,7 +231,7 @@ first — so three Iron Greaves read worst-to-best from right to left rather tha
 
 ---
 
-## 7. What it does and does not touch
+## 9. What it does and does not touch
 
 ### It writes to
 
@@ -243,7 +297,7 @@ dragged item client-side. `/sort` therefore refuses while the cursor holds anyth
 
 ---
 
-## 8. How it works, and where to extend it
+## 10. How it works, and where to extend it
 
 All the code is one file: `Mods/Source/essentialtools/Server/EssentialToolsMod.cs`.
 
@@ -299,7 +353,7 @@ To sort by something else entirely (item level descending first, then family), c
 
 ---
 
-## 9. What deliberately is **not** in v1
+## 11. What deliberately is **not** in v1
 
 These are the extensions worth writing next, in order.
 
@@ -330,7 +384,7 @@ it, but the personal stash is where the clutter is.
 
 ---
 
-## 10. Troubleshooting
+## 12. Troubleshooting
 
 | | |
 |---|---|
@@ -345,7 +399,7 @@ stack trace if a subscriber throws — a failed command does not stop the connec
 
 ---
 
-## 11. Compatibility
+## 13. Compatibility
 
 | | |
 |---|---|

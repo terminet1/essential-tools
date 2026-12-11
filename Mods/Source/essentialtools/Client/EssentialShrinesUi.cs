@@ -21,6 +21,8 @@ public sealed partial class EssentialToolsClientMod
     bool _shrinePinned;
     string? _shrineFile;
     string _shrineSearch = "";
+    string _shrineSearchShown = "";
+    int _shrinePage;           // which page of the shrine list is drawn, 0-based
     readonly Dictionary<string, int> _shrines = new(StringComparer.Ordinal);   // shrine id -> seconds
     readonly Dictionary<string, int> _shrinesLive = new(StringComparer.Ordinal); // the server's answer
     IReadOnlyList<EssentialShrineInfo> _shrineAvailable = [];
@@ -53,7 +55,7 @@ public sealed partial class EssentialToolsClientMod
         context.TrackDisposable(game.Input.Keybinds.Register(
             "essentialtools.shrines_panel", "Essential Tools: show or hide the shrines panel",
             KeyChord.FromKey(0x4B),                     // VK_K
-            () => context.Scheduler.RunOnGameThread(() => _shrineOpen = !_shrineOpen),
+            () => context.Scheduler.RunOnGameThread(() => { if (GuardKey(BoundKey("essentialtools.shrines_panel", 0x4B))) _shrineOpen = !_shrineOpen; }),
             allowWhenTextInputFocused: false, suppressGameInput: true));
     }
 
@@ -104,7 +106,8 @@ public sealed partial class EssentialToolsClientMod
             if (_shrineAvailable.Count > 0) ui.SameLine();
             if (_shrineAvailable.Count > 0)
             {
-                // Unlimited: every shrine runs until it is turned off by hand, with no countdown.
+                // Unlimited: every shrine runs until it is turned off by hand; its timer is renewed at the
+                // maximum every few seconds, so the effect never lapses.
                 ui.Checkbox("Unlimited", ref _shrineUnlimited);
             }
             if (_shrineAvailable.Count > 0) ui.SameLine();
@@ -115,6 +118,15 @@ public sealed partial class EssentialToolsClientMod
             ui.InputText("##shrine_search", ref _shrineSearch, hint: "filter", maxLength: 48);
             if (_shrineAvailable.Count == 0) ui.TextDisabled("Waiting for the server's shrine list.");
 
+            // Ten shrines to a page: 68 of them in one window is a window you have to hunt through. A new
+            // filter starts again at the first page.
+            List<EssentialShrineInfo> shown = [.. _shrineAvailable.Where(
+                s => _shrineSearch.Length == 0 || s.Name.Contains(_shrineSearch, StringComparison.OrdinalIgnoreCase))];
+            if (_shrineSearch != _shrineSearchShown) { _shrineSearchShown = _shrineSearch; _shrinePage = 0; }
+            int pages = Math.Max(1, (shown.Count + PageSize - 1) / PageSize);
+            _shrinePage = Math.Clamp(_shrinePage, 0, pages - 1);
+            DrawPageBar(ui, _shrinePage, pages, shown.Count, "shrines", page => _shrinePage = page);
+
             ui.BeginTable("##shrines", 4, OverlayTableFlags.BordersInnerH | OverlayTableFlags.RowBg | OverlayTableFlags.SizingStretchProp);
             {
                 ui.TableSetupColumn("Shrine", OverlayTableColumnFlags.WidthStretch, 3f);
@@ -122,9 +134,8 @@ public sealed partial class EssentialToolsClientMod
                 ui.TableSetupColumn("Seconds", OverlayTableColumnFlags.WidthFixed, 160f);
                 ui.TableSetupColumn("For", OverlayTableColumnFlags.WidthFixed, 90f);
 
-                foreach (var shrine in _shrineAvailable)
+                foreach (var shrine in shown.Skip(_shrinePage * PageSize).Take(PageSize))
                 {
-                    if (_shrineSearch.Length > 0 && !shrine.Name.Contains(_shrineSearch, StringComparison.OrdinalIgnoreCase)) continue;
                     bool on = _shrines.ContainsKey(shrine.Id) || _shrinesLive.ContainsKey(shrine.Id);
                     ui.TableNextRow(0u, 28f);
 
@@ -150,8 +161,10 @@ public sealed partial class EssentialToolsClientMod
                     }
 
                     ui.TableNextColumn();
+                    // An endless effect is renewed before its timer can run out, so its countdown is always
+                    // ticking: that is what "renews" says here.
                     ui.TextDisabled(_shrinesLive.TryGetValue(shrine.Id, out int leftMs)
-                        ? (leftMs > 0 ? $"{leftMs / 1000}s left" : "forever")
+                        ? (leftMs > 0 ? $"{leftMs / 1000}s left" : "renews")
                         : "off");
                 }
                 ui.EndTable();
