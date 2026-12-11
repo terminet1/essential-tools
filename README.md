@@ -259,14 +259,12 @@ is to deliver the same scaled values through the documented `GameEvents.Stats` /
 | `<mod data dir>/flasks.json` | Flask Master's slots, thresholds, intervals and key |
 | `<mod data dir>/auras.json` | which auras the panel last asked for, and at what level |
 | `<mod data dir>/crash.log` | every client-side failure, with a stack trace |
-| `data/modules/startkit.json` | the module's own settings |
 
 ## 11. Troubleshooting
 
 | | |
 |---|---|
 | Nothing loads at all | `/mod_enable essentialtools`, and check `logs/live-gateway.log` for `loaded essentialtools` |
-| The module never gives the kit | the league must list `Core/Player/StartKit`, and the Gateway must have restarted after the list changed: look for `[modules] StartKit: The starting kit is on` |
 | The bridge panels say nothing | the client's `ClientHandshake` names the installed mods; without a `connected to the bridge` toast, the server half is not talking to this client |
 | The minimap is empty | `logs/live-gateway.log` shows `0x02c9 essentialtools EssentialToolsMinimapChunk`; a client-side failure lands in the mod's `crash.log` |
 | Sorting with the key stops clicks | use the toolbar button, or rebind `Y`; the sort keys no longer suppress the game's input |
@@ -285,5 +283,5 @@ both halves with no cross-assembly reference.
 - **Client** (LECE, Dear ImGui on the game's own canvas): the panels, the toasts, the keys strip, the pickups
   counted straight off the character's own inventories. Renderers are registered with `drawWhenHidden`, and a
   window that is hidden emits nothing, so closing one leaves nothing on screen.
-- **StartKit** is an ordinary module: it depends on `Core/Game`, its id is its folder's name, and a league
-  enables it in `modules.json`.
+- the companion **StartKit** module is an ordinary module: it depends on `Core/Game`, its id is its folder's
+name, and a league enables it in `modules.json`. It has its own repository, because a module is not a mod.
