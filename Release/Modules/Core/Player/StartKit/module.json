@@ -1,9 +1,0 @@
-{
-  "id": "StartKit",
-  "version": "1.0.0",
-  "kind": "feature",
-  "depends": [
-    "Game"
-  ],
-  "assembly": "bin/startkit.dll"
-}
